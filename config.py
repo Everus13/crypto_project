@@ -1,0 +1,13 @@
+model_name="ProsusAI/finbert"
+for_pipeline="sentiment-analysis"
+
+random_state=42
+
+ticker = "BTC-USD"
+timeframe = "3h"
+
+DB_PATH = 'C:/Users/111/PycharmProjects/crypto_project/data/database/crypto_project.db'
+RSS_URLS = [
+    "https://www.coindesk.com/arc/outboundfeeds/rss/", # Специализированная лента по BTC
+]
+TARGET_KEYWORDS = ['bitcoin', 'btc', 'биткоин', 'satoshi']
