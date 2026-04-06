@@ -1,0 +1,34 @@
+import sqlite3
+import pandas as pd
+from transformers import pipeline
+from tqdm import tqdm
+from config import DB_PATH, for_pipeline, model_name,batch_size
+
+def finbert_script():
+    conn = sqlite3.connect(DB_PATH)
+    df=pd.read_sql("SELECT * FROM news",conn)
+
+    print(f"новостей для модели: {len(df)}")
+
+    fnbert=pipeline(
+                    for_pipeline,
+                    model=model_name,
+                    device=-1
+                    )
+    res=[]
+    text_for_model=df['title'].tolist()
+
+    for i in tqdm(range(0, len(text_for_model), batch_size)):
+        batch=text_for_model[i:i+batch_size]
+        result=fnbert(batch)
+        res.extend(result)
+    res_df=pd.DataFrame(res)
+
+    res_df.to_sql('news_after_finbert', conn, if_exists='replace', index=False)
+    res_df.to_csv('news_after_finbert.csv',index=False)
+
+    conn.close()
+
+if __name__=='__main__':
+    finbert_script()
+

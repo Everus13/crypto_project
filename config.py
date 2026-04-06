@@ -1,5 +1,6 @@
 model_name="ProsusAI/finbert"
 for_pipeline="sentiment-analysis"
+batch_size=16
 
 random_state=42
 
