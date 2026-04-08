@@ -4,6 +4,7 @@ from transformers import pipeline
 from tqdm import tqdm
 from config import DB_PATH, for_pipeline, model_name,batch_size
 
+
 def finbert_script():
     conn = sqlite3.connect(DB_PATH)
     df=pd.read_sql("SELECT * FROM news",conn)
@@ -25,7 +26,7 @@ def finbert_script():
     res_df=pd.DataFrame(res)
 
     res_df.to_sql('news_after_finbert', conn, if_exists='replace', index=False)
-    res_df.to_csv('news_after_finbert.csv',index=False)
+    res_df.to_csv('C:/Users/111/PycharmProjects/crypto_project/data/after finbert csv/news_after_finbert.csv',index=False)
 
     conn.close()
 

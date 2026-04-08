@@ -5,7 +5,19 @@ import time
 from newspaper import Article
 from tqdm import tqdm
 from datetime import datetime
-from config import DB_PATH, RSS_URLS, TARGET_KEYWORDS
+from config import DB_PATH, RSS_URLS, TARGET_KEYWORDS, headers
+import requests
+
+def get_access(url):
+    try:
+        response = requests.get(url, headers=headers, timeout=10)
+        if response.status_code == 200:
+            return feedparser.parse(response.content)
+        else:
+            print(f"случилась невезуха {response.status_code}")
+            return None
+    except Exception as e:
+        return None
 
 
 def get_existing_urls(db_path):
@@ -28,20 +40,22 @@ def parse_bitcoin_news():
 
     for url in RSS_URLS:
         print(f"--- чек ленты: {url} ---")
-        feed = feedparser.parse(url)
+        feed = get_access(url)
 
         # Фильтруем записи: только те, что про Биткоин и которых нет в базе
         relevant_entries = []
-        for entry in feed.entries:
-            title_l = entry.title.lower()
-            is_bitcoin = any(key in title_l for key in TARGET_KEYWORDS)
-            is_new = entry.link not in existing_urls
+        try:
+            for entry in feed.entries:
+                title_l = entry.title.lower()
+                is_bitcoin = any(key in title_l for key in TARGET_KEYWORDS)
+                is_new = entry.link not in existing_urls
 
-            if is_bitcoin and is_new:
-                relevant_entries.append(entry)
+                if is_bitcoin and is_new:
+                    relevant_entries.append(entry)
 
-        print(f"Найдено новых релевантных новостей: {len(relevant_entries)}")
-
+            print(f"Найдено новых релевантных новостей: {len(relevant_entries)}")
+        except Exception as e:
+            continue
         # Проходим по каждой отфильтрованной новости
         for entry in tqdm(relevant_entries, desc="Парсинг текстов"):
             try:
