@@ -60,7 +60,8 @@ def parse_bitcoin_news():
             continue
         config=Config()
         config.request_timeout = 20
-        config.browser_user_agent = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:78.0) Gecko/20100101 Firefox/78.0'
+        config.browser_user_agent =  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:78.0) Gecko/20100101 Firefox/78.0'
+        config = Config()
         # Проходим по каждой отфильтрованной новости
         for entry in tqdm(relevant_entries, desc="Парсинг текстов"):
             try:
@@ -95,5 +96,6 @@ def parse_bitcoin_news():
         print(f"\nУспешно сохранено в базу: {len(new_data)} новостей.")
     else:
         print("\nНовых новостей про Биткоин не найдено.")
+
 if __name__== '__main__':
     parse_bitcoin_news()

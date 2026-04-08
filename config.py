@@ -11,7 +11,6 @@ DB_PATH = 'C:/Users/111/PycharmProjects/crypto_project/data/database/crypto_proj
 RSS_URLS = [
     "https://www.coindesk.com/arc/outboundfeeds/rss/",
     "https://decrypt.co/feed",
-    "https://www.newsbtc.com/feed/",
     "https://bitcoinmagazine.com/.rss/full/"
 ]
 TARGET_KEYWORDS = ['bitcoin', 'btc', 'биткоин', 'satoshi']
