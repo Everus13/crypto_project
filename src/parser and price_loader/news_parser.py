@@ -2,15 +2,17 @@ import feedparser
 import sqlite3
 import pandas as pd
 import time
-from newspaper import Article
+from newspaper import Article, Config
 from tqdm import tqdm
 from datetime import datetime
-from config import DB_PATH, RSS_URLS, TARGET_KEYWORDS, headers
+from config import DB_PATH, RSS_URLS, TARGET_KEYWORDS, headers,browser
 import requests
+import cloudscraper
 
 def get_access(url):
+    scraper = cloudscraper.create_scraper(browser=browser)
     try:
-        response = requests.get(url, headers=headers, timeout=10)
+        response = scraper.get(url, timeout=15)
         if response.status_code == 200:
             return feedparser.parse(response.content)
         else:
@@ -56,11 +58,14 @@ def parse_bitcoin_news():
             print(f"Найдено новых релевантных новостей: {len(relevant_entries)}")
         except Exception as e:
             continue
+        config=Config()
+        config.request_timeout = 20
+        config.browser_user_agent = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:78.0) Gecko/20100101 Firefox/78.0'
         # Проходим по каждой отфильтрованной новости
         for entry in tqdm(relevant_entries, desc="Парсинг текстов"):
             try:
                 # 1. Извлекаем текст статьи
-                article = Article(entry.link)
+                article = Article(entry.link, config=config)
                 article.download()
                 article.parse()
 
