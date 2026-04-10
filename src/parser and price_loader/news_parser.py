@@ -4,10 +4,11 @@ import pandas as pd
 import time
 from newspaper import Article, Config
 from tqdm import tqdm
-from datetime import datetime
-from config import DB_PATH, RSS_URLS, TARGET_KEYWORDS, headers,browser
+from datetime import datetime ,timedelta
+from config import DB_PATH, RSS_URLS, TARGET_KEYWORDS, headers, browser, contries, gnews_target
 import requests
 import cloudscraper
+import gnews
 
 def get_access(url):
     scraper = cloudscraper.create_scraper(browser=browser)
@@ -35,10 +36,27 @@ def get_existing_urls(db_path):
         return set()
 
 
+#def get_google_news():
+    #google_news=gnews.GNews(language='en',period='7d')
+    #google_news.max_results = 5
+
+    #all_news=[]
+
+    #for country in contries:
+        #google_news.country=country
+        #news_items=google_news.get_news('Bitcoin')
+        #all_news.extend(news_items)
+
+    #df = pd.DataFrame(all_news)
+    #return df
+
 def parse_bitcoin_news():
     #Основная функция сбора новостей
     existing_urls = get_existing_urls(DB_PATH)
     new_data = []
+
+    #df_google = get_google_news()
+    #links_from_gnews=set(df_google['url'].tolist())
 
     for url in RSS_URLS:
         print(f"--- чек ленты: {url} ---")
@@ -58,10 +76,15 @@ def parse_bitcoin_news():
             print(f"Найдено новых релевантных новостей: {len(relevant_entries)}")
         except Exception as e:
             continue
+
+        #links=links_from_gnews | set(relevant_entries)
+        #all_links=links-existing_urls
+
         config=Config()
         config.request_timeout = 20
         config.browser_user_agent =  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:78.0) Gecko/20100101 Firefox/78.0'
-        config = Config()
+        config.fetch_images = False
+
         # Проходим по каждой отфильтрованной новости
         for entry in tqdm(relevant_entries, desc="Парсинг текстов"):
             try:

@@ -24,9 +24,10 @@ def finbert_script():
         result=fnbert(batch)
         res.extend(result)
     res_df=pd.DataFrame(res)
+    final_df=pd.concat([df,res_df],axis=1)
 
-    res_df.to_sql('news_after_finbert', conn, if_exists='replace', index=False)
-    res_df.to_csv('C:/Users/111/PycharmProjects/crypto_project/data/after finbert csv/news_after_finbert.csv',index=False)
+    final_df.to_sql('news_after_finbert', conn, if_exists='replace', index=False)
+    final_df.to_csv('C:/Users/111/PycharmProjects/crypto_project/data/after finbert csv/news_after_finbert.csv',index=False)
 
     conn.close()
 

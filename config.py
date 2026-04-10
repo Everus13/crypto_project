@@ -5,13 +5,19 @@ batch_size=16
 random_state=42
 
 ticker = "BTC-USD"
-timeframe = "3h"
+interval = "1h"
 
 DB_PATH = 'C:/Users/111/PycharmProjects/crypto_project/data/database/crypto_project.db'
+csv_after_finbert_path='C:/Users/111/PycharmProjects/crypto_project/data/after finbert csv/news_after_finbert.csv'
+
 RSS_URLS = [
     "https://www.coindesk.com/arc/outboundfeeds/rss/",
     "https://decrypt.co/feed",
-    "https://bitcoinmagazine.com/.rss/full/"
+    "https://bitcoinmagazine.com/.rss/full/",
+    "https://cryptodaily.co.uk/feed/",
+    "https://cryptobriefing.com/feed/",
+    "https://news.bitcoin.com/feed/",
+    "https://beincrypto.com/feed/"
 ]
 TARGET_KEYWORDS = ['bitcoin', 'btc', 'биткоин', 'satoshi']
 
@@ -23,3 +29,9 @@ browser={
             'platform': 'windows',
             'desktop': True
         }
+
+label_name='label'
+score_name='score'
+
+contries=['US','United Kingdom']
+gnews_target='bitcoin OR btc OR satoshi'
