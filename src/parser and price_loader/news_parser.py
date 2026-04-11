@@ -45,7 +45,7 @@ def get_google_news():
     for country in tqdm(contries, desc="Запросы к GNews по странам"):
         google_news.country=country
         try:
-            news_items=google_news.get_news(gnews_target)
+            news_items=google_news.get_news('Bitcoin')
             if news_items:
                 all_news.extend(news_items)
         except Exception as e:
@@ -94,13 +94,6 @@ def parse_bitcoin_news():
 
         print(f"Найдено новых релевантных новостей: {len(combined_entries)}")
 
-        #links=links_from_gnews | set(relevant_entries)
-        #all_links=links-existing_urls
-
-        #config=Config()
-        #config.request_timeout = 20
-        #config.browser_user_agent =  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:78.0) Gecko/20100101 Firefox/78.0'
-        #config.fetch_images = False
         scraper = cloudscraper.create_scraper(browser=browser)
 
         # Проходим по каждой отфильтрованной новости

@@ -33,4 +33,4 @@ label_name='label'
 score_name='score'
 
 contries=['US','United Kingdom']
-gnews_target='intitle:bitcoin OR intitle:btc'
+gnews_target='intitle:bitcoin OR intitle:btc OR intitle:BTC OR intitle:Bitcoin'
