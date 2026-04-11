@@ -36,78 +36,105 @@ def get_existing_urls(db_path):
         return set()
 
 
-#def get_google_news():
-    #google_news=gnews.GNews(language='en',period='7d')
-    #google_news.max_results = 5
+def get_google_news():
+    google_news=gnews.GNews(language='en',period='7d')
+    google_news.max_results = 5
 
-    #all_news=[]
+    all_news=[]
 
-    #for country in contries:
-        #google_news.country=country
-        #news_items=google_news.get_news('Bitcoin')
-        #all_news.extend(news_items)
+    for country in tqdm(contries, desc="Запросы к GNews по странам"):
+        google_news.country=country
+        try:
+            news_items=google_news.get_news(gnews_target)
+            if news_items:
+                all_news.extend(news_items)
+        except Exception as e:
+            print(f'случилась невезуха {e}')
 
-    #df = pd.DataFrame(all_news)
-    #return df
+    unique_gnews = {item['url']: item for item in all_news}.values()
+    return list(unique_gnews)
 
 def parse_bitcoin_news():
     #Основная функция сбора новостей
     existing_urls = get_existing_urls(DB_PATH)
     new_data = []
+    combined_entries = []
 
-    #df_google = get_google_news()
-    #links_from_gnews=set(df_google['url'].tolist())
+    gnews_items = get_google_news()
+    for item in gnews_items:
+        url = item.get('url')
+
+        if url not in existing_urls:
+            combined_entries.append({
+                'url': url,
+                'title': item.get('title'),
+                'published_at': item.get('published date', 'N/A'),
+                'source': item.get('publisher', {}).get('title', 'Google News')
+            })
 
     for url in RSS_URLS:
         print(f"--- чек ленты: {url} ---")
         feed = get_access(url)
 
         # Фильтруем записи: только те, что про Биткоин и которых нет в базе
-        relevant_entries = []
         try:
             for entry in feed.entries:
                 title_l = entry.title.lower()
                 is_bitcoin = any(key in title_l for key in TARGET_KEYWORDS)
-                is_new = entry.link not in existing_urls
 
-                if is_bitcoin and is_new:
-                    relevant_entries.append(entry)
-
-            print(f"Найдено новых релевантных новостей: {len(relevant_entries)}")
+                if is_bitcoin and entry.link not in existing_urls:
+                    combined_entries.append({
+                        'url': entry.link,
+                        'title': entry.title,
+                        'published_at': entry.get('published', 'N/A'),
+                        'source': url
+                    })
         except Exception as e:
             continue
+
+        print(f"Найдено новых релевантных новостей: {len(combined_entries)}")
 
         #links=links_from_gnews | set(relevant_entries)
         #all_links=links-existing_urls
 
-        config=Config()
-        config.request_timeout = 20
-        config.browser_user_agent =  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:78.0) Gecko/20100101 Firefox/78.0'
-        config.fetch_images = False
+        #config=Config()
+        #config.request_timeout = 20
+        #config.browser_user_agent =  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:78.0) Gecko/20100101 Firefox/78.0'
+        #config.fetch_images = False
+        scraper = cloudscraper.create_scraper(browser=browser)
 
         # Проходим по каждой отфильтрованной новости
-        for entry in tqdm(relevant_entries, desc="Парсинг текстов"):
+        for entry in tqdm(combined_entries, desc="Парсинг текстов"):
             try:
+                response = scraper.get(entry['url'], timeout=20)
+
+                if response.status_code != 200:
+                    print(f'случилась невезуха с доступом, ошибка {response.status_code}')
+                    continue
                 # 1. Извлекаем текст статьи
-                article = Article(entry.link, config=config)
-                article.download()
+                article = Article(entry['url'], timeout=15)
+                article.set_html(response.text)
                 article.parse()
+
+                if not article.text.strip():
+                    continue
 
                 # 2. Формируем запись
                 new_data.append({
                     'timestamp': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
-                    'published_at': entry.get('published', 'N/A'),
-                    'title': entry.title,
+                    'published_at': entry['published_at'],
+                    'title': entry['title'],
                     'text': article.text,
-                    'url': entry.link,
-                    'source': url
+                    'url': entry['url'],
+                    'source': entry['source'],
                 })
 
                 # Пауза, чтобы не забанили
                 time.sleep(5)
 
             except Exception as e:
-                print(f"\nОшибка при парсинге {entry.link}: {e}")
+                print(f"\nОшибка при парсинге {entry['url']}: {e}")
+                pass
 
     # Сохраняем результат в базу данных
     if new_data:

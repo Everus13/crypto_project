@@ -12,7 +12,6 @@ csv_after_finbert_path='C:/Users/111/PycharmProjects/crypto_project/data/after f
 
 RSS_URLS = [
     "https://www.coindesk.com/arc/outboundfeeds/rss/",
-    "https://decrypt.co/feed",
     "https://bitcoinmagazine.com/.rss/full/",
     "https://cryptodaily.co.uk/feed/",
     "https://cryptobriefing.com/feed/",
@@ -34,4 +33,4 @@ label_name='label'
 score_name='score'
 
 contries=['US','United Kingdom']
-gnews_target='bitcoin OR btc OR satoshi'
+gnews_target='intitle:bitcoin OR intitle:btc'
