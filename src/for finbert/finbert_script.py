@@ -14,10 +14,12 @@ def finbert_script():
     fnbert=pipeline(
                     for_pipeline,
                     model=model_name,
-                    device=-1
+                    device=-1,
+                    truncation=True,
+                    max_length=512
                     )
     res=[]
-    text_for_model=df['title'].tolist()
+    text_for_model=df['text'].tolist()
 
     for i in tqdm(range(0, len(text_for_model), batch_size)):
         batch=text_for_model[i:i+batch_size]
@@ -26,8 +28,8 @@ def finbert_script():
     res_df=pd.DataFrame(res)
     final_df=pd.concat([df,res_df],axis=1)
 
-    final_df.to_sql('news_after_finbert', conn, if_exists='replace', index=False)
-    final_df.to_csv('C:/Users/111/PycharmProjects/crypto_project/data/after finbert csv/news_after_finbert.csv',index=False)
+    final_df.to_sql('news_after_finbert_2', conn, if_exists='replace', index=False)
+    final_df.to_csv('C:/Users/111/PycharmProjects/crypto_project/data/after finbert csv/news_after_finbert_2.csv',index=False)
 
     conn.close()
 

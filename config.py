@@ -8,7 +8,7 @@ ticker = "BTC-USD"
 interval = "1h"
 
 DB_PATH = 'C:/Users/111/PycharmProjects/crypto_project/data/database/crypto_project.db'
-csv_after_finbert_path='C:/Users/111/PycharmProjects/crypto_project/data/after finbert csv/news_after_finbert.csv'
+csv_after_finbert_path_2='C:/Users/111/PycharmProjects/crypto_project/data/after finbert csv/news_after_finbert_2.csv'
 
 RSS_URLS = [
     "https://www.coindesk.com/arc/outboundfeeds/rss/",

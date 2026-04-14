@@ -37,8 +37,8 @@ def get_existing_urls(db_path):
 
 
 def get_google_news():
-    google_news=gnews.GNews(language='en',period='7d')
-    google_news.max_results = 5
+    google_news=gnews.GNews(language='en',period='30d')
+    google_news.max_results = 50
 
     all_news=[]
 
@@ -97,37 +97,37 @@ def parse_bitcoin_news():
         scraper = cloudscraper.create_scraper(browser=browser)
 
         # Проходим по каждой отфильтрованной новости
-        for entry in tqdm(combined_entries, desc="Парсинг текстов"):
-            try:
-                response = scraper.get(entry['url'], timeout=20)
+    for entry in tqdm(combined_entries, desc="Парсинг текстов"):
+        try:
+            response = scraper.get(entry['url'], timeout=20)
 
-                if response.status_code != 200:
-                    print(f'случилась невезуха с доступом, ошибка {response.status_code}')
-                    continue
-                # 1. Извлекаем текст статьи
-                article = Article(entry['url'], timeout=15)
-                article.set_html(response.text)
-                article.parse()
+            if response.status_code != 200:
+                print(f'случилась невезуха с доступом, ошибка {response.status_code}')
+                continue
+            # 1. Извлекаем текст статьи
+            article = Article(entry['url'], timeout=15)
+            article.set_html(response.text)
+            article.parse()
 
-                if not article.text.strip():
-                    continue
+            if not article.text.strip():
+                continue
 
                 # 2. Формируем запись
-                new_data.append({
-                    'timestamp': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
-                    'published_at': entry['published_at'],
-                    'title': entry['title'],
-                    'text': article.text,
-                    'url': entry['url'],
-                    'source': entry['source'],
-                })
+            new_data.append({
+                'timestamp': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+                'published_at': entry['published_at'],
+                'title': entry['title'],
+                'text': article.text,
+                'url': entry['url'],
+                'source': entry['source'],
+            })
 
-                # Пауза, чтобы не забанили
-                time.sleep(5)
+            # Пауза, чтобы не забанили
+            time.sleep(5)
 
-            except Exception as e:
-                print(f"\nОшибка при парсинге {entry['url']}: {e}")
-                pass
+        except Exception as e:
+            print(f"\nОшибка при парсинге {entry['url']}: {e}")
+            pass
 
     # Сохраняем результат в базу данных
     if new_data:
