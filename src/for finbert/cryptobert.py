@@ -2,28 +2,46 @@ import sqlite3
 import pandas as pd
 from transformers import pipeline
 from tqdm import tqdm
-from config import DB_PATH, for_pipeline, model_name,batch_size
+from config import DB_PATH, for_pipeline, model_name, batch_size, cryptobert_csv_path
+import os
 
 
-def finbert_script():
+def crypto_script():
     conn = sqlite3.connect(DB_PATH)
-    df=pd.read_sql("SELECT * FROM news",conn)
+
+    cursor = conn.cursor()
+    cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='news_after_cryptobert'")
+    table_exists = cursor.fetchone()
+
+    if table_exists:
+        # ЗАПРОС-ФИЛЬТР: Берем новости, которых НЕТ в таблице результатов
+        query = "SELECT * FROM news WHERE url NOT IN (SELECT url FROM news_after_cryptobert)"
+        df = pd.read_sql(query, conn)
+    else:
+        # Если таблицы еще нет, берем всё
+        df = pd.read_sql("SELECT * FROM news", conn)
+
+    if df.empty:
+        print("Новых новостей для обработки нет. Выходим.")
+        conn.close()
+        return
 
     print(f"новостей для модели: {len(df)}")
 
-    fnbert=pipeline(
+    cryptobert=pipeline(
                     for_pipeline,
-                    model="ElKulako/cryptobert",
+                    model=model_name,
                     device=-1,
                     truncation=True,
                     max_length=512
                     )
+
     res=[]
     text_for_model=df['text'].tolist()
 
     for i in tqdm(range(0, len(text_for_model), batch_size)):
         batch=text_for_model[i:i+batch_size]
-        result=fnbert(batch, top_k=None)
+        result=cryptobert(batch, top_k=None)
         res.extend(result)
 
     parsed_scores = []
@@ -37,12 +55,13 @@ def finbert_script():
         parsed_scores.append(row_scores)
 
     res_df=pd.DataFrame(parsed_scores)
-    final_df=pd.concat([df,res_df],axis=1)
+    final_df=pd.concat([df.reset_index(drop=True),res_df],axis=1)
 
-    final_df.to_sql('news_after_cryptobert', conn, if_exists='replace', index=False)
-    final_df.to_csv('C:/Users/111/PycharmProjects/crypto_project/data/after cryptobert csv/news_after_cryptobert.csv',index=False)
+    final_df.to_sql('news_after_cryptobert', conn, if_exists='append', index=False)
+    file_exists = os.path.isfile(cryptobert_csv_path)
+    final_df.to_csv(cryptobert_csv_path, mode='a', index=False, header=not file_exists, encoding='utf-8')
 
     conn.close()
 
 if __name__=='__main__':
-    finbert_script()
+    crypto_script()

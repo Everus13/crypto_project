@@ -4,6 +4,7 @@ import sqlite3
 import time
 from datetime import datetime
 from config import DB_PATH, api_key
+from tqdm import tqdm
 
 def get_existing_urls(db_path):
     """Получает список URL, которые уже есть в базе, чтобы не парсить их снова."""
@@ -17,16 +18,14 @@ def get_existing_urls(db_path):
         # Если таблицы еще нет (первый запуск), возвращаем пустое множество
         return set()
 
-
-def parse_ccdata_historical(max_requests=100):
-    # 100 запросов * 50 новостей = парсинг 5000 новостей за один запуск
+def parse_ccdata_historical(max_requests=2):
     existing_urls = get_existing_urls(DB_PATH)
     new_data = []
 
     # Переменная для хранения времени самой старой новости (для пагинации)
     last_timestamp = None
 
-    print(f"--- Сбор исторических новостей BTC через CCData API ---")
+    print(f"Сбор исторических новостей BTC через CCData API")
 
     # Авторизация по ключу передается в заголовках
     headers = {
@@ -35,7 +34,6 @@ def parse_ccdata_historical(max_requests=100):
 
     for i in range(max_requests):
         print(f"Отправка запроса {i + 1}/{max_requests}...")
-
         # categories=BTC фильтрует новости на стороне сервера
         url = "https://min-api.cryptocompare.com/data/v2/news/?lang=EN&categories=BTC"
         if last_timestamp:
@@ -48,7 +46,7 @@ def parse_ccdata_historical(max_requests=100):
 
                 # Ловим внутренние ограничения API
                 if data.get('Response') == 'Error':
-                    print(f"API вернул ошибку: {data.get('Message')}")
+                    print(f"невезуха с api: {data.get('Message')}")
                     break
 
                 posts = data.get('Data', [])
