@@ -10,6 +10,8 @@ interval = "1h"
 DB_PATH = 'C:/Users/111/PycharmProjects/crypto_project/data/database/crypto_project.db'
 cryptobert_csv_path='C:/Users/111/PycharmProjects/crypto_project/data/after cryptobert csv/news_after_cryptobert.csv'
 csv_after_finbert_path_2='C:/Users/111/PycharmProjects/crypto_project/data/after finbert csv/news_after_finbert_2.csv'
+final_csv_path='C:/Users/111/PycharmProjects/crypto_project/data/for catboost csv/for_catboost.csv'
+
 
 RSS_URLS = [
     "https://www.coindesk.com/arc/outboundfeeds/rss/",
