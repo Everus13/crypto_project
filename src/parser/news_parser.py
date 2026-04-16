@@ -18,7 +18,7 @@ def get_existing_urls(db_path):
         # Если таблицы еще нет (первый запуск), возвращаем пустое множество
         return set()
 
-def parse_ccdata_historical(max_requests=2):
+def parse_ccdata_historical(max_requests=3):
     existing_urls = get_existing_urls(DB_PATH)
     new_data = []
 

@@ -1,0 +1,66 @@
+import pandas as pd
+import numpy as np
+from pandas import merge_asof
+from config import DB_PATH, final_csv_path_2
+import sqlite3
+import yfinance as yf
+from price_loader_2 import price_loader
+import os
+
+def merge_asof_func():
+    conn=sqlite3.connect(DB_PATH)
+    df_news=pd.read_sql('SELECT * FROM news_after_cryptobert', conn)
+
+    df_news['published_at']=pd.to_datetime(df_news['published_at'], utc=True, format='mixed')
+    df_news=df_news.dropna(subset=['published_at'])
+    df_news = df_news.sort_values('published_at')
+    df_news['published_at'] = df_news['published_at'].astype('datetime64[ns, UTC]')
+
+    df_price=price_loader()
+    df_price['Datetime'] = df_price['Datetime'].astype('datetime64[ns, UTC]')
+
+    final_df=merge_asof(
+        df_news,
+        df_price[['Datetime', 'Open', 'volume_surge_ratio']].rename(columns={'Open':'current_price'}),
+        left_on='published_at',
+        right_on='Datetime',
+        direction='backward',
+    )
+
+    final_df['+15m']=final_df['published_at']+pd.Timedelta(minutes=15)
+
+    final_df=merge_asof(
+        final_df,
+        df_price[['Datetime', 'Open']].rename(columns={'Open':'future_price'}),
+        left_on='+15m',
+        right_on='Datetime',
+        direction='backward',
+    )
+
+    final_df['market_reaction']=((final_df['future_price']-final_df['current_price'])/final_df['current_price'])*100
+
+    final_df.sort_values('published_at')
+
+    cols_to_drop = ['Datetime_x', 'Datetime_y', 'time_plus_1h']
+    final_df = final_df.drop(columns=[c for c in cols_to_drop if c in final_df.columns], errors='ignore')
+
+    os.makedirs(os.path.dirname(final_csv_path_2), exist_ok=True)
+
+    # Сохранение
+    final_df.to_csv(
+        final_csv_path_2,
+        index=False,  # Не сохраняем колонку с индексами Pandas (0, 1, 2...)
+        encoding='utf-8',
+        mode='w'
+    )
+    final_df.to_sql(
+            'news_prices_combined_2',
+                    conn,
+                    if_exists='replace',
+                    index=False
+                    )
+
+    conn.close()
+
+if __name__ == '__main__':
+    merge_asof_func()

@@ -11,6 +11,7 @@ DB_PATH = 'C:/Users/111/PycharmProjects/crypto_project/data/database/crypto_proj
 cryptobert_csv_path='C:/Users/111/PycharmProjects/crypto_project/data/after cryptobert csv/news_after_cryptobert.csv'
 csv_after_finbert_path_2='C:/Users/111/PycharmProjects/crypto_project/data/after finbert csv/news_after_finbert_2.csv'
 final_csv_path='C:/Users/111/PycharmProjects/crypto_project/data/for catboost csv/for_catboost.csv'
+final_csv_path_2='C:/Users/111/PycharmProjects/crypto_project/data/for catboost csv/for_catboost_2.csv'
 
 
 RSS_URLS = [

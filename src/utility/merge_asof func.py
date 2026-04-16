@@ -14,19 +14,35 @@ def merge_asof_func():
     df_news['published_at']=pd.to_datetime(df_news['published_at'], utc=True, format='mixed')
     df_news=df_news.dropna(subset=['published_at'])
     df_news = df_news.sort_values('published_at')
+    df_news['published_at'] = df_news['published_at'].astype('datetime64[ns, UTC]')
 
     df_price=price_loader()
-
-    df_news['published_at'] = df_news['published_at'].astype('datetime64[ns, UTC]')
     df_price['Datetime'] = df_price['Datetime'].astype('datetime64[ns, UTC]')
 
     final_df=merge_asof(
         df_news,
-        df_price,
+        df_price[['Datetime', 'Open', 'volume_surge_ratio']].rename(columns={'Open':'current_price'}),
         left_on='published_at',
         right_on='Datetime',
         direction='backward',
     )
+
+    final_df['+1h']=final_df['published_at']+pd.Timedelta(hours=1)
+
+    final_df=merge_asof(
+        final_df,
+        df_price[['Datetime', 'Open']].rename(columns={'Open':'future_price'}),
+        left_on='+1h',
+        right_on='Datetime',
+        direction='backward',
+    )
+
+    final_df['market_reaction']=((final_df['future_price']-final_df['current_price'])/final_df['current_price'])*100
+
+    final_df.sort_values('published_at')
+
+    cols_to_drop = ['Datetime_x', 'Datetime_y', 'time_plus_1h']
+    final_df = final_df.drop(columns=[c for c in cols_to_drop if c in final_df.columns], errors='ignore')
 
     os.makedirs(os.path.dirname(final_csv_path), exist_ok=True)
 
