@@ -5,18 +5,12 @@ import sqlite3
 from config import DB_PATH, ticker
 
 def price_loader():
-    df_price = yf.download("BTC-USD", interval="15m", period="60d")
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+
+    df_price = yf.download(ticker, interval="15m", period="60d")
 
     df_price.columns = df_price.columns.droplevel(1)
-
-    # Убираем нули (ошибки API) и заполняем предыдущими значениями
-    df_price['Volume'] = df_price['Volume'].replace(0, np.nan)
-    df_price['Volume'] = df_price['Volume'].ffill()
-
-    # Считаем "Всплеск объема" (во сколько раз текущий объем больше среднего за сутки)
-    df_price['Volume_MA_24h'] = df_price['Volume'].rolling(window=24).mean()
-    df_price['volume_surge_ratio'] = df_price['Volume'] / df_price['Volume_MA_24h']
-
     df_price = df_price.reset_index()
 
     date_col = 'Datetime' if 'Datetime' in df_price.columns else 'Date'
@@ -26,5 +20,39 @@ def price_loader():
         df_price = df_price.rename(columns={'Date': 'Datetime'})
 
     df_price = df_price.sort_values("Datetime")
+
+    # Убираем нули (ошибки API) и заполняем предыдущими значениями
+    df_price['Volume'] = df_price['Volume'].replace(0, np.nan)
+    df_price['Volume'] = df_price['Volume'].ffill()
+
+    # 24 часа = 96 свечей по 15 минут
+    df_price['Volume_MA_24h'] = df_price['Volume'].rolling(window=96).mean()
+    df_price['volume_surge_ratio'] = df_price['Volume'] / df_price['Volume_MA_24h']
+
+    # Тренд за 4 часа ДО текущей свечи (4 часа = 16 свечей по 15 минут)
+    df_price['trend_before_4h'] = df_price['Open'].pct_change(periods=16) * 100
+
+    cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='btc_prices_15m'")
+
+    if cursor.fetchone():
+        # Таблица существует, ищем только новые свечи
+        max_date_query = "SELECT MAX(Datetime) FROM btc_prices_15m"
+        max_date_str = pd.read_sql(max_date_query, conn).iloc[0, 0]
+
+        if pd.notna(max_date_str):
+            max_date = pd.to_datetime(max_date_str, utc=True)
+            df_new = df_price[df_price['Datetime'] > max_date].copy()
+        else:
+            df_new = df_price.copy()
+    else:
+        # Первый запуск
+        df_new = df_price.copy()
+
+    if not df_new.empty:
+        df_new['Datetime'] = df_new['Datetime'].astype(str)
+        df_new.to_sql('btc_prices_15m', conn, if_exists='append', index=False)
+        print(f"В БД добавлено {len(df_new)} новых 15-минутных свечей")
+    else:
+        print("Новых свечей нет, база цен актуальна")
 
     return df_price

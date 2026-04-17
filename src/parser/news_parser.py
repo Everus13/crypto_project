@@ -25,8 +25,6 @@ def parse_ccdata_historical(max_requests=3):
     # Переменная для хранения времени самой старой новости (для пагинации)
     last_timestamp = None
 
-    print(f"Сбор исторических новостей BTC через CCData API")
-
     # Авторизация по ключу передается в заголовках
     headers = {
         "authorization": f"Apikey {api_key}"

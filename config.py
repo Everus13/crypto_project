@@ -40,3 +40,5 @@ contries=['US','United Kingdom']
 gnews_target='intitle:bitcoin OR intitle:btc OR intitle:BTC OR intitle:Bitcoin'
 
 api_key="ec30d82e5f59d8328e1fb6c45823d4dab0b9b9a4d2e214136fdfa316d32699c1"
+
+noise_threshold=0.7
