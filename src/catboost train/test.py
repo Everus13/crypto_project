@@ -8,6 +8,7 @@ import numpy as np
 
 def test_model():
     df = pd.read_csv(final_csv_path)
+    THRESHOLD=0.4
 
     df.dropna(subset=features+[target]).reset_index(drop=True)
 
@@ -28,15 +29,41 @@ def test_model():
             loss_function='MultiClass',
             verbose=0,
             learning_rate=0.03,
-            class_weights=[5.0,1.0,5.0]
+            auto_class_weights='Balanced',
+            l2_leaf_reg=1.0
         )
         model.fit(x_train, y_train, eval_set=(x_test,y_test),early_stopping_rounds=30)
 
-        y_pred=model.predict(x_test)
+        y_pred=model.predict_proba(x_test)
 
-        print(f"фолд{fold+1}, {classification_report(y_test, y_pred)}")
+        class_list=list(model.classes_)
+        dump_idx = class_list.index(-1)  # Индекс колонки вероятности падения
+        noise_idx = class_list.index(0)  # Индекс колонки шума
+        pump_idx = class_list.index(1)  # Индекс колонки роста
+
+        # --- НАШ РЕНТГЕН ---
+        print("\n[РЕНТГЕН ВЕРОЯТНОСТЕЙ]")
+        print("Первые 5 строк [Дамп(-1), Шум(0), Памп(1)]:")
+        print(np.round(y_pred[:5], 3))  # Печатаем 5 случайных новостей
+
+        # Смотрим абсолютный максимум уверенности модели за весь тест
+        max_pump = np.max(y_pred[:, pump_idx])
+        max_dump = np.max(y_pred[:, dump_idx])
+        print(f"Самая сильная уверенность в ПАМПЕ: {max_pump * 100:.1f}%")
+        print(f"Самая сильная уверенность в ДАМПЕ: {max_dump * 100:.1f}%")
+        print("----------------------\n")
+
+        # 3. ФИЛЬТРУЕМ СИГНАЛЫ ПО ПОРОГУ
+        custom_preds = []
+        for prob in y_pred:
+            if prob[pump_idx] > THRESHOLD:
+                custom_preds.append(1)  # Уверенный ЛОНГ
+            elif prob[dump_idx] > THRESHOLD:
+                custom_preds.append(-1)  # Уверенный ШОРТ
+            else:
+                custom_preds.append(0)  # Сомневается -> сидим в кеше (ШУМ)
+
+        print(f"фолд{fold+1}, {classification_report(y_test, custom_preds)}")
 
 if __name__=="__main__":
     test_model()
-
-
