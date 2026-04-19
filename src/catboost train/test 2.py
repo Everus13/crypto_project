@@ -27,7 +27,7 @@ def test_model():
             depth=6,
             loss_function='MultiClass',
             verbose=0,
-            learning_rate=0.03,
+            learning_rate=0.01,
             auto_class_weights='Balanced'
         )
         model.fit(x_train, y_train, eval_set=(x_test,y_test),early_stopping_rounds=30)

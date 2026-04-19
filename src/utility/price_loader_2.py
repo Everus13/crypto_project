@@ -4,55 +4,83 @@ import yfinance as yf
 import sqlite3
 from config import DB_PATH, ticker
 
+
 def price_loader():
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
 
-    df_price = yf.download(ticker, interval="15m", period="60d")
+    # 1. ЗАГРУЖАЕМ СВЕЖИЕ ДАННЫЕ
+    df_fresh = yf.download(ticker, interval="15m", period="60d")
 
-    df_price.columns = df_price.columns.droplevel(1)
-    df_price = df_price.reset_index()
+    # Защита от мульти-индексов в новых версиях yfinance
+    if isinstance(df_fresh.columns, pd.MultiIndex):
+        df_fresh.columns = df_fresh.columns.droplevel(1)
 
-    date_col = 'Datetime' if 'Datetime' in df_price.columns else 'Date'
-    df_price[date_col] = pd.to_datetime(df_price[date_col], utc=True)
+    df_fresh = df_fresh.reset_index()
+
+    date_col = 'Datetime' if 'Datetime' in df_fresh.columns else 'Date'
+    df_fresh[date_col] = pd.to_datetime(df_fresh[date_col], utc=True)
 
     if date_col == 'Date':
-        df_price = df_price.rename(columns={'Date': 'Datetime'})
+        df_fresh = df_fresh.rename(columns={'Date': 'Datetime'})
 
-    df_price = df_price.sort_values("Datetime")
+    df_fresh = df_fresh.sort_values("Datetime")
 
-    # Убираем нули (ошибки API) и заполняем предыдущими значениями
-    df_price['Volume'] = df_price['Volume'].replace(0, np.nan)
-    df_price['Volume'] = df_price['Volume'].ffill()
-
-    # 24 часа = 96 свечей по 15 минут
-    df_price['Volume_MA_24h'] = df_price['Volume'].rolling(window=96).mean()
-    df_price['volume_surge_ratio'] = df_price['Volume'] / df_price['Volume_MA_24h']
-
-    # Тренд за 4 часа ДО текущей свечи (4 часа = 16 свечей по 15 минут)
-    df_price['trend_before_4h'] = df_price['Open'].pct_change(periods=16) * 100
-
+    # 2. ДОБАВЛЯЕМ НОВЫЕ СВЕЧИ В БАЗУ (Только сырые OHLCV)
     cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='btc_prices_15m'")
 
     if cursor.fetchone():
-        # Таблица существует, ищем только новые свечи
         max_date_query = "SELECT MAX(Datetime) FROM btc_prices_15m"
         max_date_str = pd.read_sql(max_date_query, conn).iloc[0, 0]
 
         if pd.notna(max_date_str):
             max_date = pd.to_datetime(max_date_str, utc=True)
-            df_new = df_price[df_price['Datetime'] > max_date].copy()
+            df_new = df_fresh[df_fresh['Datetime'] > max_date].copy()
         else:
-            df_new = df_price.copy()
+            df_new = df_fresh.copy()
     else:
-        # Первый запуск
-        df_new = df_price.copy()
+        df_new = df_fresh.copy()
 
     if not df_new.empty:
         df_new['Datetime'] = df_new['Datetime'].astype(str)
-        df_new.to_sql('btc_prices_15m', conn, if_exists='append', index=False)
-        print(f"В БД добавлено {len(df_new)} новых 15-минутных свечей")
+        # Оставляем только базовые колонки для БД, чтобы не мусорить
+        cols_to_save = [c for c in ['Datetime', 'Open', 'High', 'Low', 'Close', 'Volume'] if c in df_new.columns]
+        df_new[cols_to_save].to_sql('btc_prices_15m', conn, if_exists='append', index=False)
+        print(f"В БД добавлено {len(df_new)} новых 15-минутных свечей.")
     else:
-        print("Новых свечей нет, база цен актуальна")
+        print("Новых свечей нет, база цен актуальна.")
 
-    return df_price
+    # 3. ВЫГРУЖАЕМ ПОЛНУЮ ИСТОРИЮ И СЧИТАЕМ ИНДИКАТОРЫ ДИНАМИЧЕСКИ
+    full_history = pd.read_sql("SELECT * FROM btc_prices_15m", conn)
+    full_history['Datetime'] = pd.to_datetime(full_history['Datetime'], utc=True)
+    full_history = full_history.sort_values('Datetime')
+
+    full_history['Volume'] = full_history['Volume'].replace(0, np.nan).ffill()
+
+    # Фичи объема и тренда
+    full_history['Volume_MA_24h'] = full_history['Volume'].rolling(window=96).mean()
+    full_history['volume_surge_ratio'] = full_history['Volume'] / full_history['Volume_MA_24h']
+    full_history['trend_before_4h'] = full_history['Open'].pct_change(periods=16) * 100
+
+    # RSI (14)
+    delta = full_history['Close'].diff()
+    gain = (delta.where(delta > 0, 0)).rolling(window=14).mean()
+    loss = (-delta.where(delta < 0, 0)).rolling(window=14).mean()
+    rs = gain / loss
+    full_history['rsi'] = 100 - (100 / (1 + rs))
+
+    # ATR (14)
+    high_low = full_history['High'] - full_history['Low']
+    high_close = np.abs(full_history['High'] - full_history['Close'].shift())
+    low_close = np.abs(full_history['Low'] - full_history['Close'].shift())
+    ranges = pd.concat([high_low, high_close, low_close], axis=1)
+    true_range = np.max(ranges, axis=1)
+    full_history['atr'] = true_range.rolling(14).mean()
+    full_history['atr_pct'] = (full_history['atr'] / full_history['Close']) * 100
+
+    # === ЦЕЛЕВЫЕ ЗНАЧЕНИЯ (ИМПУЛЬС) НА 3 СВЕЧИ ВПЕРЕД (45 мин) ===
+    full_history['max_future_high'] = full_history['High'].rolling(window=3).max().shift(-3)
+    full_history['min_future_low'] = full_history['Low'].rolling(window=3).min().shift(-3)
+
+    conn.close()
+    return full_history

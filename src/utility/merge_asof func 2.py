@@ -1,79 +1,85 @@
 import pandas as pd
 import numpy as np
 from pandas import merge_asof
-from config import DB_PATH, final_csv_path_2, noise_threshold
 import sqlite3
-import yfinance as yf
-from price_loader_2 import price_loader
 import os
+from config import DB_PATH, final_csv_path_2, noise_threshold
+from price_loader_2 import price_loader
 
-def categorize_reaction(pct):
-    if pct > noise_threshold:
-        return 1   # Истинный Памп (Рост)
-    elif pct < -noise_threshold:
-        return -1  # Истинный Дамп (Падение)
+
+def categorize_impulse(row):
+    # Если цена выросла больше порога - ПАМП
+    if row['upside_pct'] > noise_threshold:
+        return 1
+        # Если цена упала больше порога - ДАМП
+    elif row['downside_pct'] < -noise_threshold:
+        return -1
+        # Если болталась в узком диапазоне - ШУМ
     else:
-        return 0   # Шум
+        return 0
+
 
 def merge_asof_func():
-    conn=sqlite3.connect(DB_PATH)
-    df_news=pd.read_sql('SELECT * FROM news_after_cryptobert', conn)
+    print("Собираем импульсный датасет с техническими индикаторами...")
+    conn = sqlite3.connect(DB_PATH)
 
-    df_news['published_at']=pd.to_datetime(df_news['published_at'], utc=True, format='mixed')
-    df_news=df_news.dropna(subset=['published_at'])
+    df_news = pd.read_sql('SELECT * FROM news_after_cryptobert', conn)
+
+    df_news['published_at'] = pd.to_datetime(df_news['published_at'], utc=True, format='mixed')
+    df_news = df_news.dropna(subset=['published_at'])
     df_news['published_at'] = df_news['published_at'].astype('datetime64[ns, UTC]')
     df_news = df_news.sort_values('published_at')
 
-    df_price=price_loader()
+    # Получаем всю базу с просчитанным будущим
+    df_price = price_loader()
     df_price['Datetime'] = df_price['Datetime'].astype('datetime64[ns, UTC]')
 
-    final_df=merge_asof(
+    # 1. ЗАБИРАЕМ ФИЧИ И ТАРГЕТЫ В ОДНО СЛИЯНИЕ
+    cols_to_get = [
+        'Datetime', 'Open', 'volume_surge_ratio', 'trend_before_4h',
+        'rsi', 'atr_pct', 'max_future_high', 'min_future_low'
+    ]
+
+    final_df = merge_asof(
         df_news,
-        df_price[['Datetime', 'Open', 'volume_surge_ratio', 'trend_before_4h']].rename(columns={'Open':'current_price'}),
+        df_price[cols_to_get].rename(columns={'Open': 'current_price'}),
         left_on='published_at',
         right_on='Datetime',
         direction='backward',
     )
 
-    final_df['+15m']=final_df['published_at']+pd.Timedelta(minutes=15)
-    final_df = final_df.sort_values('+15m')
+    # 2. СЧИТАЕМ ИМПУЛЬСЫ (Максимальный % движения вверх и вниз за 45 мин)
+    final_df['upside_pct'] = ((final_df['max_future_high'] - final_df['current_price']) / final_df[
+        'current_price']) * 100
+    final_df['downside_pct'] = ((final_df['min_future_low'] - final_df['current_price']) / final_df[
+        'current_price']) * 100
 
-    final_df=merge_asof(
-        final_df,
-        df_price[['Datetime', 'Open']].rename(columns={'Open':'future_price'}),
-        left_on='+15m',
-        right_on='Datetime',
-        direction='backward',
-    )
+    # 3. КЛАССИФИЦИРУЕМ СИГНАЛЫ
+    final_df['target_class'] = final_df.apply(categorize_impulse, axis=1)
 
-    final_df['market_reaction']=((final_df['future_price']-final_df['current_price'])/final_df['current_price'])*100
-
-    final_df['target_class'] = final_df['market_reaction'].apply(categorize_reaction)
-
+    # Очистка и удаление новостей, для которых еще не вышло 3 свечи будущего
     final_df = final_df.sort_values('published_at')
-    cols_to_drop = ['Datetime_x', 'Datetime_y', '+15m']
+    cols_to_drop = ['Datetime']
     final_df = final_df.drop(columns=[c for c in cols_to_drop if c in final_df.columns], errors='ignore')
 
-    final_df = final_df.dropna(subset=['current_price', 'future_price'])
-
-    os.makedirs(os.path.dirname(final_csv_path_2), exist_ok=True)
+    # Очень важно дропнуть строки, где max_future_high равен NaN
+    final_df = final_df.dropna(subset=['current_price', 'max_future_high', 'min_future_low'])
 
     # Сохранение
+    os.makedirs(os.path.dirname(final_csv_path_2), exist_ok=True)
+
     final_df.to_csv(
         final_csv_path_2,
-        index=False,  # Не сохраняем колонку с индексами Pandas (0, 1, 2...)
+        index=False,
         encoding='utf-8',
         mode='w'
     )
 
-    final_df.to_sql(
-            'news_prices_combined_2',
-                    conn,
-                    if_exists='replace',
-                    index=False
-                    )
+    final_df.to_sql('news_prices_combined_2', conn, if_exists='replace', index=False)
 
     conn.close()
+    print(f"Готово! Датасет из {len(final_df)} строк успешно собран.")
+
 
 if __name__ == '__main__':
     merge_asof_func()
