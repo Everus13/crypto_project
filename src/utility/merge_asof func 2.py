@@ -8,16 +8,19 @@ from price_loader_2 import price_loader
 
 
 def categorize_impulse(row):
-    # Если цена выросла больше порога - ПАМП
-    if row['upside_pct'] > noise_threshold:
-        return 1
-        # Если цена упала больше порога - ДАМП
-    elif row['downside_pct'] < -noise_threshold:
-        return -1
-        # Если болталась в узком диапазоне - ШУМ
-    else:
+    up = row['upside_pct']
+    # Берем модуль падения, чтобы было удобно сравнивать (например, -3.0 превращается в 3.0)
+    down = abs(row['downside_pct'])
+
+    # Если оба движения меньше порога - это боковик (шум)
+    if up < noise_threshold and down < noise_threshold:
         return 0
 
+    # Если пробили порог, смотрим, КУДА движение было сильнее
+    if up > down:
+        return 1  # Истинный памп перекрыл падение
+    else:
+        return -1  # Дамп был сильнее роста
 
 def merge_asof_func():
     print("Собираем импульсный датасет с техническими индикаторами...")

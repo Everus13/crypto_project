@@ -32,6 +32,12 @@ def test_model():
         )
         model.fit(x_train, y_train, eval_set=(x_test,y_test),early_stopping_rounds=30)
 
+        print("\n[ВАЖНОСТЬ ПРИЗНАКОВ (Feature Importance)]")
+        importances = model.get_feature_importance()
+        for i, val in enumerate(importances):
+            print(f"{x_train.columns[i]}: {val:.2f}%")
+        print("-" * 30)
+
         y_pred=model.predict_proba(x_test)
 
         class_list=list(model.classes_)

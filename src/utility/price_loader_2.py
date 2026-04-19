@@ -59,7 +59,7 @@ def price_loader():
 
     # Фичи объема и тренда
     full_history['Volume_MA_24h'] = full_history['Volume'].rolling(window=96).mean()
-    full_history['volume_surge_ratio'] = full_history['Volume'] / full_history['Volume_MA_24h']
+    full_history['volume_surge_ratio'] = full_history['Volume'] / full_history['Volume_MA_24h'].shift(1)
     full_history['trend_before_4h'] = full_history['Open'].pct_change(periods=16) * 100
 
     # RSI (14)
@@ -67,7 +67,7 @@ def price_loader():
     gain = (delta.where(delta > 0, 0)).rolling(window=14).mean()
     loss = (-delta.where(delta < 0, 0)).rolling(window=14).mean()
     rs = gain / loss
-    full_history['rsi'] = 100 - (100 / (1 + rs))
+    full_history['rsi'] = 100 - (100 / (1 + rs)).shift(1)
 
     # ATR (14)
     high_low = full_history['High'] - full_history['Low']

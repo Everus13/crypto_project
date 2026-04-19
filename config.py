@@ -43,5 +43,9 @@ api_key="ec30d82e5f59d8328e1fb6c45823d4dab0b9b9a4d2e214136fdfa316d32699c1"
 
 noise_threshold=0.7
 
-features=['score_bullish','score_neutral','score_bearish', 'current_price', 'volume_surge_ratio', 'trend_before_4h']
+features = [
+    'score_bullish', 'score_bearish', 'score_neutral',
+    'current_price', 'volume_surge_ratio', 'trend_before_4h',
+    'rsi', 'atr_pct'
+]
 target='target_class'
