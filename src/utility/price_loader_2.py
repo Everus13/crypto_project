@@ -57,28 +57,31 @@ def price_loader():
 
     full_history['Volume'] = full_history['Volume'].replace(0, np.nan).ffill()
 
-    # Фичи объема и тренда
+    # Фичи объема и тренда (сдвинуты на 1 свечу для исключения утечек)
     full_history['Volume_MA_24h'] = full_history['Volume'].rolling(window=96).mean()
-    full_history['volume_surge_ratio'] = full_history['Volume'] / full_history['Volume_MA_24h'].shift(1)
-    full_history['trend_before_4h'] = full_history['Open'].pct_change(periods=16) * 100
+    full_history['volume_surge_ratio'] = (full_history['Volume'] / full_history['Volume_MA_24h']).shift(1)
+    full_history['trend_before_4h'] = (full_history['Close'].pct_change(periods=16) * 100).shift(1)
 
-    # RSI (14)
+    # RSI (14) с использованием экспоненциального сглаживания Уайлдера (сдвинут на 1 свечу)
     delta = full_history['Close'].diff()
-    gain = (delta.where(delta > 0, 0)).rolling(window=14).mean()
-    loss = (-delta.where(delta < 0, 0)).rolling(window=14).mean()
-    rs = gain / loss
-    full_history['rsi'] = 100 - (100 / (1 + rs)).shift(1)
+    gain = delta.clip(lower=0)
+    loss = -delta.clip(upper=0)
+    ema_gain = gain.ewm(com=13, adjust=False).mean()
+    ema_loss = loss.ewm(com=13, adjust=False).mean()
+    rs = ema_gain / ema_loss
+    full_history['rsi'] = (100 - (100 / (1 + rs))).shift(1)
 
-    # ATR (14)
+    # ATR (14) с использованием сглаживания Уайлдера (сдвинут на 1 свечу)
     high_low = full_history['High'] - full_history['Low']
     high_close = np.abs(full_history['High'] - full_history['Close'].shift())
     low_close = np.abs(full_history['Low'] - full_history['Close'].shift())
     ranges = pd.concat([high_low, high_close, low_close], axis=1)
     true_range = np.max(ranges, axis=1)
-    full_history['atr'] = true_range.rolling(14).mean()
-    full_history['atr_pct'] = (full_history['atr'] / full_history['Close']) * 100
+    atr = true_range.ewm(com=13, adjust=False).mean()
+    full_history['atr_pct'] = ((atr / full_history['Close']) * 100).shift(1)
 
     # === ЦЕЛЕВЫЕ ЗНАЧЕНИЯ (ИМПУЛЬС) НА 3 СВЕЧИ ВПЕРЕД (45 мин) ===
+    # Для backward стратегии (будет переопределено/использовано в merge_asof_func)
     full_history['max_future_high'] = full_history['High'].rolling(window=3).max().shift(-3)
     full_history['min_future_low'] = full_history['Low'].rolling(window=3).min().shift(-3)
 
