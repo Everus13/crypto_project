@@ -1,61 +1,61 @@
-# Crypto Sentiment Prediction Project
+# Проект прогнозирования цен криптовалют на основе сентимент-анализа
 
-> **Status: Revived & Optimized (July 2026)**  
-> This project has been successfully optimized! By resolving data leakage, fixing non-stationarity issues, realigning target variables, and switching to a financial-specific NLP sentiment model, we achieved robust predictive metrics (Profit Factor: **1.41**, Win Rate: **52.57%**) on historical out-of-sample data.
+> **Статус: Возобновлен и Оптимизирован (Июль 2026)**  
+> Этот проект был успешно доработан и оптимизирован! Благодаря устранению утечек данных (data leakage), исправлению нестационарности признаков, перенастройке целевых переменных и переходу на специализированную финансовую NLP-модель для анализа настроений, мы достигли стабильных результатов на бэктесте (Профит-фактор: **1.41**, процент прибыльных сделок: **52.57%**) на исторических данных вне обучающей выборки.
 
-## Overview
-This project predicts short-term Bitcoin (BTC) price movements (45-minute horizon) by combining technical indicators and NLP sentiment analysis of cryptocurrency news titles from RSS feeds (CoinDesk, Bitcoin Magazine, CryptoDaily, etc.).
-
----
-
-## Methodology & Improvements
-
-### 1. Data Leakage & Feature Stationarity Fixes
-* **Feature Shift:** All technical indicators (`rsi`, `volume_surge_ratio`, `trend_before_4h`, `atr_pct`) are shifted by 1 candle (`.shift(1)`). This ensures the model uses only fully closed, historical candles prior to the news publication, eliminating look-ahead bias.
-* **Non-Stationarity Removal:** Removed absolute `current_price` from the features to prevent the decision trees from overfitting to specific price levels that do not generalize over time.
-* **Standardized Indicators:** Replaced simple rolling calculations for RSI and ATR with standard **Wilder's smoothing** algorithms.
-
-### 2. Time-Series Alignment & Target Re-definition
-* **Forward Merging:** News publication times are merged with price data using a `forward` merge strategy. The entry price is determined by the `Open` price of the next candle starting after the news is published (realistic trade execution).
-* **Immediate Reaction Capture:** The target window (`max_future_high`/`min_future_low`) captures the subsequent 45 minutes (3 candles) starting *from* the entry candle, ensuring immediate post-news market reactions are not missed.
-* **Real Return Calculation:** Added `real_return` to represent the exact hold-to-close return of a 45-minute trade.
-
-### 3. Financial Sentiment Model
-* **NLP Upgraded:** Replaced social-media-focused `ElKulako/cryptobert` with financial-news-focused `ProsusAI/finbert`.
-* **Title-Only Classification:** Switched from classifying full article bodies to classifying **news titles only**, reducing runtime by **10x** (processing 5600 titles in under 2.5 minutes on CPU) while preserving key sentiment signals.
-* **Sentiment Score:** Computed a continuous sentiment feature: `finbert_sentiment = positive_probability - negative_probability`.
+## Обзор проекта
+Проект направлен на краткосрочное прогнозирование ценовых движений Bitcoin (BTC) (на горизонте 45 минут) с использованием комбинации технических индикаторов и сентимент-анализа заголовков новостей, собранных из RSS-лент (CoinDesk, Bitcoin Magazine, CryptoDaily и др.).
 
 ---
 
-## Backtest & Validation Results
+## Методология и внесенные улучшения
 
-Using a robust 5-fold `TimeSeriesSplit` cross-validation (with a nested validation set for early stopping to prevent test set leakage), we obtained the following results:
+### 1. Устранение утечек данных и нестационарности признаков
+* **Сдвиг признаков по времени (Shift):** Все технические индикаторы (`rsi`, `volume_surge_ratio`, `trend_before_4h`, `atr_pct`) теперь сдвинуты на 1 свечу назад (`.shift(1)`). Это гарантирует, что модель принимает решения только на основе полностью закрытых свечей, которые уже были известны на момент публикации новости, исключая заглядывание в будущее.
+* **Удаление нестационарных данных:** Из списка признаков удалена абсолютная цена `current_price`. Это предотвращает переобучение дерева решений на конкретные ценовые уровни, которые не повторяются в будущем.
+* **Стандартизация индикаторов:** Простые скользящие средние для расчета RSI и ATR заменены на стандартное **экспоненциальное сглаживание Уайлдера (Wilder's smoothing)**.
 
-* **Total Trades:** 816
-* **Win Rate:** 52.57% (baseline random rate for large moves is ~8.5%)
-* **Average Return per Trade:** 0.0619%
-* **Cumulative Strategy Return:** **+50.47%**
-* **Profit Factor:** **1.41** (ratio of gross gains to gross losses)
+### 2. Корректное выравнивание данных по времени и расчет таргета
+* **Прямое выравнивание (Forward Merging):** Новости объединяются с ценовыми свечами методом `forward` слияния. Точка входа в сделку симулируется по цене `Open` первой свечи, которая начинается *после* публикации новости (реалистичное исполнение ордеров).
+* **Фиксация быстрой реакции рынка:** Целевые переменные (`max_future_high`/`min_future_low`) рассчитываются на основе 45 минут (3 свечей) после входа, включая свечу открытия, что позволяет отловить моментальную реакцию рынка на новость.
+* **Расчет фактической доходности:** Добавлено поле `real_return`, отражающее точную процентную доходность удержания позиции в течение 45 минут.
+
+### 3. Специализированный финансовый сентимент-анализ
+* **Переход на FinBERT:** Модель `ElKulako/cryptobert` (обученная на коротких постах StockTwits) заменена на `ProsusAI/finbert` (обученную на финансовых новостях и отчетах), что значительно улучшило качество разметки настроений.
+* **Анализ только заголовков (Titles-only):** Инференс модели переведен на классификацию исключительно заголовков новостей вместо полного текста статей. Это ускорило обработку данных более чем в **10 раз** (5600 новостей обрабатываются за 2.5 минуты на CPU), сохранив при этом силу сентимент-сигнала.
+* **Единый показатель сентимента:** Рассчитывается как разность вероятностей: `finbert_sentiment = positive_probability - negative_probability` (значение от -1 до +1).
 
 ---
 
-## Stack
+## Результаты валидации и бэктестинга
+
+Модель протестирована с помощью 5-фолдовой кросс-валидации `TimeSeriesSplit` (с выделением внутренней валидационной выборки для ранней остановки CatBoost, чтобы предотвратить утечку тестовых данных):
+
+* **Всего сделок:** 816
+* **Процент прибыльных сделок (Win Rate):** 52.57% (при базовой вероятности сильного движения ~8.5%)
+* **Средняя доходность сделки:** 0.0619%
+* **Общая доходность стратегии:** **+50.47%**
+* **Профит-фактор (Profit Factor):** **1.41** (отношение валовой прибыли к валовому убытку)
+
+---
+
+## Стек технологий
 - Python
 - NLP: Hugging Face `transformers` (`ProsusAI/finbert`)
-- Machine Learning: `CatBoost`
-- Data Collection: Custom Parsers, RSS feeds, CCData API
-- Database: SQLite
+- Машинное обучение: `CatBoost`
+- Сбор данных: RSS-парсеры, API CCData
+- База данных: SQLite
 
 ---
 
-## How to Run
+## Инструкция по запуску
 
-1. Run the realigned merge pipeline to generate the optimized dataset:
+1. Запустите скрипт для подготовки очищенного и выровненного датасета:
    ```powershell
    $env:PYTHONPATH="."
    .venv\Scripts\python.exe src/utility/merge_improved.py
    ```
-2. Train the CatBoost model and run validation/backtesting:
+2. Обучите CatBoost модель и запустите бэктестинг:
    ```powershell
    .venv\Scripts\python.exe "src/catboost train/evaluate_improved.py" --sentiment_thresh 0.0 --trade_prob_thresh 0.38
    ```
