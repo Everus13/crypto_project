@@ -19,6 +19,9 @@ def get_existing_urls(db_path):
         return set()
 
 def parse_ccdata_historical(max_requests=3):
+    if not api_key:
+        print("Внимание: API-ключ CryptoCompare не задан в переменной окружения CRYPTOCOMPARE_API_KEY или файле .env.")
+
     existing_urls = get_existing_urls(DB_PATH)
     new_data = []
 

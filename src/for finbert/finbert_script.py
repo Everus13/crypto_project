@@ -1,8 +1,9 @@
 import sqlite3
+import os
 import pandas as pd
 from transformers import pipeline
 from tqdm import tqdm
-from config import DB_PATH, for_pipeline, model_name,batch_size
+from config import DB_PATH, for_pipeline, model_name, batch_size, csv_after_finbert_path_2
 
 
 def finbert_script():
@@ -29,7 +30,8 @@ def finbert_script():
     final_df=pd.concat([df,res_df],axis=1)
 
     final_df.to_sql('news_after_finbert_2', conn, if_exists='replace', index=False)
-    final_df.to_csv('C:/Users/111/PycharmProjects/crypto_project/data/after finbert csv/news_after_finbert_2.csv',index=False)
+    os.makedirs(os.path.dirname(csv_after_finbert_path_2), exist_ok=True)
+    final_df.to_csv(csv_after_finbert_path_2, index=False)
 
     conn.close()
 

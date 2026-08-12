@@ -1,3 +1,17 @@
+import os
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+# Автоматическая загрузка локального файла .env при наличии
+env_path = os.path.join(BASE_DIR, '.env')
+if os.path.exists(env_path):
+    with open(env_path, 'r', encoding='utf-8') as f:
+        for line in f:
+            line = line.strip()
+            if line and not line.startswith('#') and '=' in line:
+                k, v = line.split('=', 1)
+                os.environ.setdefault(k.strip(), v.strip(' "\''))
+
 model_name="ElKulako/cryptobert"
 for_pipeline="sentiment-analysis"
 batch_size=16
@@ -7,11 +21,11 @@ random_state=42
 ticker = "BTC-USD"
 interval = "1h"
 
-DB_PATH = 'C:/Users/111/PycharmProjects/crypto_project/data/database/crypto_project.db'
-cryptobert_csv_path='C:/Users/111/PycharmProjects/crypto_project/data/after cryptobert csv/news_after_cryptobert.csv'
-csv_after_finbert_path_2='C:/Users/111/PycharmProjects/crypto_project/data/after finbert csv/news_after_finbert_2.csv'
-final_csv_path='C:/Users/111/PycharmProjects/crypto_project/data/for catboost csv/for_catboost.csv'
-final_csv_path_2='C:/Users/111/PycharmProjects/crypto_project/data/for catboost csv/for_catboost_2.csv'
+DB_PATH = os.path.join(BASE_DIR, 'data', 'database', 'crypto_project.db')
+cryptobert_csv_path = os.path.join(BASE_DIR, 'data', 'after cryptobert csv', 'news_after_cryptobert.csv')
+csv_after_finbert_path_2 = os.path.join(BASE_DIR, 'data', 'after finbert csv', 'news_after_finbert_2.csv')
+final_csv_path = os.path.join(BASE_DIR, 'data', 'for catboost csv', 'for_catboost.csv')
+final_csv_path_2 = os.path.join(BASE_DIR, 'data', 'for catboost csv', 'for_catboost_2.csv')
 
 
 RSS_URLS = [
@@ -39,7 +53,8 @@ score_name='score'
 contries=['US','United Kingdom']
 gnews_target='intitle:bitcoin OR intitle:btc OR intitle:BTC OR intitle:Bitcoin'
 
-api_key="ec30d82e5f59d8328e1fb6c45823d4dab0b9b9a4d2e214136fdfa316d32699c1"
+# Чтение API-ключа из переменной окружения CRYPTOCOMPARE_API_KEY
+api_key = os.getenv("CRYPTOCOMPARE_API_KEY", "")
 
 noise_threshold=0.7
 
